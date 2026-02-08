@@ -1,4 +1,5 @@
 import { ImageGenerationRequest, ImageGenerationResponse } from '@/types';
+import { uploadImage } from './supabase';
 
 const IDEOGRAM_API_KEY = process.env.IDEOGRAM_API_KEY;
 const IDEOGRAM_API_URL = 'https://api.ideogram.ai/generate';
@@ -57,40 +58,28 @@ export async function generateImage(request: ImageGenerationRequest): Promise<Im
 
     const originalImageUrl = data.data[0].url;
 
-    // Create a proxied URL to avoid CORS issues
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const proxiedImageUrl = `${baseUrl}/api/proxy/image?url=${encodeURIComponent(originalImageUrl)}`;
+    // Upload to Supabase Storage for permanent storage
+    console.log('Uploading generated image to Supabase Storage...');
+    let permanentImageUrl: string;
+
+    try {
+      permanentImageUrl = await uploadImage(originalImageUrl);
+      console.log('Image stored permanently at:', permanentImageUrl);
+    } catch (uploadError) {
+      console.error('Failed to upload to Supabase, using proxy fallback:', uploadError);
+      // Fallback to proxy if Supabase upload fails
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      permanentImageUrl = `${baseUrl}/api/proxy/image?url=${encodeURIComponent(originalImageUrl)}`;
+    }
 
     return {
-      imageUrl: proxiedImageUrl,
+      imageUrl: permanentImageUrl,
       originalUrl: originalImageUrl,
       prompt: enhancedPrompt,
     };
   } catch (error) {
     console.error('Image generation error:', error);
     throw error;
-  }
-}
-
-async function addBrandingOverlay(imageUrl: string): Promise<string> {
-  try {
-    // Fetch the image
-    const imageResponse = await fetch(imageUrl);
-    const imageBuffer = await imageResponse.arrayBuffer();
-    const base64Image = Buffer.from(imageBuffer).toString('base64');
-    const mimeType = imageResponse.headers.get('content-type') || 'image/png';
-
-    // For now, we'll add branding via a separate API call or return the original
-    // In production, you'd use sharp or canvas on the server
-    // For this implementation, we'll include branding instructions in a data URL comment
-    // and handle the actual overlay on the client side
-
-    // Return a special format that indicates branding should be added
-    return `${imageUrl}#branded=true`;
-  } catch (error) {
-    console.error('Error adding branding:', error);
-    // Return original URL if branding fails
-    return imageUrl;
   }
 }
 

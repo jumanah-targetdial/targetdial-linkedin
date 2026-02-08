@@ -5,6 +5,71 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
+// Image Storage Functions
+const IMAGE_BUCKET = 'post-images';
+
+export async function uploadImage(imageUrl: string, fileName?: string): Promise<string> {
+  try {
+    // Fetch the image from the external URL
+    const response = await fetch(imageUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch image: ${response.status}`);
+    }
+
+    const imageBuffer = await response.arrayBuffer();
+    const contentType = response.headers.get('content-type') || 'image/png';
+
+    // Generate a unique filename
+    const uniqueFileName = fileName || `${Date.now()}-${Math.random().toString(36).substring(7)}.png`;
+    const filePath = `generated/${uniqueFileName}`;
+
+    // Upload to Supabase Storage
+    const { data, error } = await supabase.storage
+      .from(IMAGE_BUCKET)
+      .upload(filePath, imageBuffer, {
+        contentType,
+        cacheControl: '31536000', // Cache for 1 year
+        upsert: true,
+      });
+
+    if (error) {
+      console.error('Supabase storage upload error:', error);
+      throw error;
+    }
+
+    // Get the public URL
+    const { data: urlData } = supabase.storage
+      .from(IMAGE_BUCKET)
+      .getPublicUrl(filePath);
+
+    console.log('Image uploaded to Supabase:', urlData.publicUrl);
+    return urlData.publicUrl;
+  } catch (error) {
+    console.error('Error uploading image to Supabase:', error);
+    throw error;
+  }
+}
+
+export async function deleteImage(imageUrl: string): Promise<void> {
+  try {
+    // Extract the file path from the URL
+    const urlParts = imageUrl.split(`${IMAGE_BUCKET}/`);
+    if (urlParts.length < 2) return;
+
+    const filePath = urlParts[1];
+
+    const { error } = await supabase.storage
+      .from(IMAGE_BUCKET)
+      .remove([filePath]);
+
+    if (error) {
+      console.error('Error deleting image:', error);
+    }
+  } catch (error) {
+    console.error('Error deleting image from Supabase:', error);
+  }
+}
+
 // Database types
 export type Database = {
   public: {

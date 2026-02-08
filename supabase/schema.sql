@@ -1,6 +1,14 @@
 -- Target Dial LinkedIn Automation Database Schema
 -- Run this in your Supabase SQL editor to set up the database
 
+-- =============================================
+-- IMPORTANT: Set up Storage Bucket FIRST
+-- =============================================
+-- Go to Supabase Dashboard > Storage > New Bucket
+-- Create a bucket named: post-images
+-- Make it PUBLIC (so images can be accessed without authentication)
+-- =============================================
+
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
@@ -95,3 +103,33 @@ INSERT INTO trending_topics (topic, category, relevance_score, source) VALUES
     ('The ROI of AI Voice Agents: A Deep Dive', 'voice_ai', 0.89, 'ai_generated'),
     ('Integrating Voice AI with Your Existing CRM', 'crm_integration', 0.86, 'ai_generated')
 ON CONFLICT (topic) DO NOTHING;
+
+-- =============================================
+-- Storage Bucket Policies (run after creating the bucket)
+-- =============================================
+-- These policies allow public read access and authenticated write access
+
+-- Allow public read access to post-images bucket
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('post-images', 'post-images', true)
+ON CONFLICT (id) DO UPDATE SET public = true;
+
+-- Policy to allow anyone to read images
+CREATE POLICY "Public Access"
+ON storage.objects FOR SELECT
+USING (bucket_id = 'post-images');
+
+-- Policy to allow anyone to upload images (for the app to work)
+CREATE POLICY "Allow Uploads"
+ON storage.objects FOR INSERT
+WITH CHECK (bucket_id = 'post-images');
+
+-- Policy to allow anyone to update images
+CREATE POLICY "Allow Updates"
+ON storage.objects FOR UPDATE
+USING (bucket_id = 'post-images');
+
+-- Policy to allow anyone to delete images
+CREATE POLICY "Allow Deletes"
+ON storage.objects FOR DELETE
+USING (bucket_id = 'post-images');

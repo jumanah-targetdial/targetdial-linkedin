@@ -16,7 +16,7 @@ const nextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'bhzbpmsumjaqiagdfcaf.supabase.co',
+        hostname: '*.supabase.co',
       },
     ],
   },

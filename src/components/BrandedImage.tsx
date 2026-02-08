@@ -106,8 +106,11 @@ export function BrandedImage({
     // Clean the URL - remove any hash fragments
     let cleanSrc = src.split('#')[0];
 
-    // If the URL is not already proxied and is an external URL, proxy it
-    if (!cleanSrc.includes('/api/proxy/image') && cleanSrc.startsWith('http') && !cleanSrc.includes('localhost')) {
+    // Supabase Storage URLs don't need proxying
+    const isSupabaseUrl = cleanSrc.includes('supabase.co/storage');
+
+    // If the URL is not already proxied, not a Supabase URL, and is an external URL, proxy it
+    if (!cleanSrc.includes('/api/proxy/image') && !isSupabaseUrl && cleanSrc.startsWith('http') && !cleanSrc.includes('localhost')) {
       cleanSrc = `/api/proxy/image?url=${encodeURIComponent(cleanSrc)}`;
     }
 
